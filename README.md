@@ -58,7 +58,6 @@ src/
       academics/               terms, courses, exams ("subjects" in the API)
       users/ auth/ centres/ resources/ settings/ reports/
       audit/                   append-only, hash-chained audit log (FR-26)
-      integrations/            FR-27/FR-28 API layer, API clients (per-system keys)
       notifications/           email outbox, deadline reminders, cron auth
   lib/                         code shared with the browser: constants, client fetch, renderer, demo mode
 prisma/
@@ -79,7 +78,7 @@ prisma/
 | Papers | `Paper` (workflow state, `currentVersionId`, `sentVersionId`), `PaperVersion` (immutable content history), `PaperAssignment` (setter/typist, with `canSend` delegation and revocation history) |
 | Distribution | `Centre`, `PaperCentre` (unlock time, first access/download), `AccessLog` (records the version served) |
 | Files | `StoredFile`, `Resource` (syllabus / model paper) |
-| Platform | `AuditLog`, `Setting`, `ApiClient`, `OutboxMessage` |
+| Platform | `AuditLog`, `Setting`, `OutboxMessage` |
 
 ### Confidentiality (FR-14) enforced at the API
 - **Typist** payloads contain no setter id, name, email or bio-data. Uploaded file names are replaced with `<code>-paper.<ext>`, because original names can identify the author.
@@ -103,19 +102,7 @@ prisma/
 - Each row stores `sha256(prevHash + fields)`. **Audit Log → Verify integrity** recomputes the chain and reports the first broken entry. Writers take a `pg_advisory_xact_lock`, so concurrent serverless instances keep a single chain.
 
 ### Integration API (FR-27, FR-28)
-Create one key per external system in **Controller → Settings → Integration API keys**, limited to the modules it uses (`result-system`, `erp`). The key is shown once; only its SHA-256 is stored. Revoked keys stop working immediately, and every call is audited with the client's name. Requests send `x-api-key: <key>`. The old shared `INTEGRATION_API_KEY` is still accepted for all modules until you remove it.
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/v1/integration/health` | Health check |
-| GET | `/api/v1/integration/result-system/semesters` | Semester mapping |
-| GET | `/api/v1/integration/result-system/subjects?semester=` | Subject mapping |
-| POST | `/api/v1/integration/result-system/link` | `{ mappings: [{ code, semester, examType, externalRef }] }` |
-| POST | `/api/v1/integration/erp/faculty` | `{ faculty: [{ email, name }] }`, created as inactive setters |
-| POST | `/api/v1/integration/erp/centres` | `{ centres: [...] }`, upserts by code |
-| POST | `/api/v1/integration/erp/calendar` | `{ events: [{ code, semester, examType, examDate }] }` |
-
-New systems plug in by adding a handler module to `src/server/modules/integrations/index.ts` and its name to `INTEGRATION_MODULES`.
+Removed. There is no external integration endpoint and no API-key management. The `externalRef` columns on centres, courses and exams are kept so existing mappings are not lost.
 
 ### Scheduled jobs and email
 - `GET /api/cron/deadlines` (daily at 03:00 UTC via `vercel.json`) queues a reminder for each setter whose draft is due within 48 hours, then delivers the outbox. `GET /api/cron/outbox` only delivers, and can be scheduled more often on plans that allow it. Both require `Authorization: Bearer $CRON_SECRET`; Vercel sends it automatically when `CRON_SECRET` is set.
