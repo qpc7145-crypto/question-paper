@@ -7,7 +7,10 @@ import { checkPassword, hashPassword, isProfileComplete, PASSWORD_RULE, type Ses
 import { sendMail } from "@/server/infra/mailer";
 
 const MAX_FAILS = 5;
-const LOCK_MINUTES = 15;
+// Account lockout after MAX_FAILS wrong passwords. Off unless LOGIN_LOCK_MINUTES is set to a
+// positive number (e.g. 15); while off, existing locks are ignored too. Failed attempts are
+// still audited and still slowed by FAILED_LOGIN_FLOOR_MS.
+const LOCK_MINUTES = Math.max(0, Number(process.env.LOGIN_LOCK_MINUTES) || 0);
 const GENERIC_LOGIN_ERROR = "Invalid email or password";
 // Checked when the account doesn't exist or is inactive, so every failed sign-in costs one
 // bcrypt compare and response time doesn't reveal which emails have accounts.
@@ -45,7 +48,7 @@ async function attemptLogin(emailInput: string, password: string) {
     throw new HttpError(401, GENERIC_LOGIN_ERROR);
   }
   const actor = { id: user.id, email: user.email, role: user.role };
-  if (user.lockedUntil && user.lockedUntil > new Date()) {
+  if (LOCK_MINUTES > 0 && user.lockedUntil && user.lockedUntil > new Date()) {
     await auditStandalone({ actor, action: "LOGIN_FAILED", details: { reason: "locked" } });
     throw new HttpError(423, `Account temporarily locked after repeated failures. Try again after ${user.lockedUntil.toLocaleTimeString()}.`);
   }
@@ -56,12 +59,13 @@ async function attemptLogin(emailInput: string, password: string) {
   }
   if (!(await checkPassword(password, user.passwordHash))) {
     const fails = user.failedLoginCount + 1;
+    const lock = LOCK_MINUTES > 0 && fails >= MAX_FAILS;
     await withTx(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
         data: {
-          failedLoginCount: fails >= MAX_FAILS ? 0 : fails,
-          lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null,
+          failedLoginCount: lock ? 0 : fails,
+          lockedUntil: lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null,
         },
       });
       await writeAudit(tx, { actor, action: "LOGIN_FAILED", details: { reason: "bad_password", attempt: fails } });
