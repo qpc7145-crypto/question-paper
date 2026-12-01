@@ -19,6 +19,7 @@ export default function ResourcesPage() {
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
     const file = fileRef.current?.files?.[0];
     if (!file) return setMsg({ tone: "error", text: "Choose a file" });
     setBusy(true);
@@ -52,7 +53,7 @@ export default function ResourcesPage() {
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <Card title="Upload">
-          <form onSubmit={upload} className="space-y-4">
+          <form onSubmit={upload} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="space-y-4">
             <Field label="Type">
               <select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
                 <option value="SYLLABUS">Syllabus / guidelines</option>

@@ -1,6 +1,6 @@
 import { body, ok, route } from "@/server/core/http";
 import { requireUser } from "@/server/auth/guard";
-import { updateSubject } from "@/server/modules/academics/service";
+import { deleteSubject, updateSubject } from "@/server/modules/academics/service";
 import { subjectPatchSchema } from "@/server/modules/academics/schema";
 
 type Ctx = { params: { id: string } };
@@ -9,6 +9,13 @@ type Ctx = { params: { id: string } };
 export const PATCH = route(async (req: Request, { params }: Ctx) => {
   const actor = await requireUser("CONTROLLER");
   return ok({ subject: await updateSubject(actor, params.id, await body(req, subjectPatchSchema)) });
+});
+
+// FR-6: delete a subject that has no paper yet.
+export const DELETE = route(async (_req: Request, { params }: Ctx) => {
+  const actor = await requireUser("CONTROLLER");
+  await deleteSubject(actor, params.id);
+  return ok({ ok: true });
 });
 
 export const dynamic = "force-dynamic";

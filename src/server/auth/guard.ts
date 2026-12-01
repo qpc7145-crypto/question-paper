@@ -65,6 +65,19 @@ export async function requireCentreUser() {
   return u as SessionUser & { centreId: string };
 }
 
+export const hasSuperintendentBioData = async (userId: string) =>
+  !!(await prisma.superintendentProfile.findUnique({ where: { userId }, select: { userId: true } }));
+
+// FR-5: like the Setter (FR-4), a Superintendent gets no paper content until their bio-data
+// is on file. They can still see their schedule, so they know what's coming.
+export async function requireCentreUserWithBioData() {
+  const u = await requireCentreUser();
+  if (!(await hasSuperintendentBioData(u.id))) {
+    throw new HttpError(403, "Complete your bio-data (Profile page) before opening or downloading exam papers");
+  }
+  return u;
+}
+
 export async function issueSession(user: { id: string; role: string; displayName: string; sessionVersion: number }, profileComplete: boolean) {
   const token = await signSession({
     sub: user.id,

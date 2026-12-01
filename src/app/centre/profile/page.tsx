@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { Alert, Card, Field, PageHeader, Spinner } from "@/components/ui";
+import { CnicInput } from "@/components/CnicInput";
 
 type Profile = { fullName: string; cnic: string; designation: string; organization: string; phone: string; address: string };
 type Centre = { code: string; name: string; address: string; city: string; capacity: number } | null;
@@ -19,6 +20,7 @@ export default function CentreProfilePage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
     setBusy(true);
     try {
       await api("/api/centre/profile", { method: "PUT", json: f });
@@ -37,11 +39,11 @@ export default function CentreProfilePage() {
       <PageHeader title="Centre & Superintendent Bio-Data" />
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card title="Superintendent bio-data">
-          <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={submit} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="grid gap-4 sm:grid-cols-2">
             {msg && <div className="sm:col-span-2"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
             {!data?.profile && <div className="sm:col-span-2"><Alert tone="warning">Please complete your bio-data.</Alert></div>}
             <Field label="Full name"><input className="input" required value={f.fullName} onChange={set("fullName")} /></Field>
-            <Field label="CNIC" hint="12345-1234567-1"><input className="input" required pattern="\d{5}-\d{7}-\d" value={f.cnic} onChange={set("cnic")} /></Field>
+            <Field label="CNIC"><CnicInput value={f.cnic} onChange={(cnic) => setF((x) => ({ ...x, cnic }))} /></Field>
             <Field label="Designation"><input className="input" required value={f.designation} onChange={set("designation")} /></Field>
             <Field label="Organization"><input className="input" required value={f.organization} onChange={set("organization")} /></Field>
             <Field label="Phone"><input className="input" type="tel" required value={f.phone} onChange={set("phone")} /></Field>

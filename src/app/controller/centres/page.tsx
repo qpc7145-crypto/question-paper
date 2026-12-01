@@ -21,6 +21,7 @@ export default function CentresPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
     setBusy(true);
     try {
       await api("/api/controller/centres", { method: "POST", json: { ...form, capacity: Number(form.capacity), superintendentId: form.superintendentId || null } });
@@ -53,7 +54,7 @@ export default function CentresPage() {
       {error && <Alert>{error}</Alert>}
       {show && (
         <Card title="Create centre" className="mb-6">
-          <form onSubmit={create} className="grid gap-4 sm:grid-cols-3">
+          <form onSubmit={create} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="grid gap-4 sm:grid-cols-3">
             <Field label="Centre code"><input className="input uppercase" required value={form.code} onChange={set("code")} /></Field>
             <Field label="Name" className="sm:col-span-2"><input className="input" required value={form.name} onChange={set("name")} /></Field>
             <Field label="Address"><input className="input" value={form.address} onChange={set("address")} /></Field>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Download, Eye, Lock, Unlock } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Download, Eye, Lock, Unlock, UserRound } from "lucide-react";
 import { fmtDateTime, useApi } from "@/lib/client";
 import { Alert, Card, Empty, PageHeader, Pill, Spinner, Stat, StatusBadge } from "@/components/ui";
 import { formatRemaining, useNow } from "@/components/Countdown";
@@ -11,7 +12,7 @@ type Assignment = {
   examDate: string; availableFrom: string; durationMinutes: number | null; totalMarks: number | null;
   unlocked: boolean; downloadCount: number; firstAccessAt?: string | null; firstDownloadAt: string | null; status: string;
 };
-type Data = { centre: { code: string; name: string; city: string }; serverNow: string; papers: Assignment[] };
+type Data = { centre: { code: string; name: string; city: string }; serverNow: string; bioDataComplete?: boolean; papers: Assignment[] };
 
 // FR-18: download buttons stay locked with a live countdown until the scheduled time.
 export default function CentreDashboard() {
@@ -26,6 +27,7 @@ export default function CentreDashboard() {
   const semesters = Array.from(new Set((data?.papers ?? []).map((p) => p.subject.semester)));
   const upcoming = papers.filter((p) => new Date(p.availableFrom).getTime() > now);
   const open = papers.filter((p) => new Date(p.availableFrom).getTime() <= now);
+  const needsBioData = data?.bioDataComplete === false;
 
   if (loading) return <Spinner />;
   return (
@@ -44,6 +46,14 @@ export default function CentreDashboard() {
         }
       />
       {error && <Alert>{error}</Alert>}
+      {needsBioData && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            Your bio-data is not complete. You can see your schedule, but papers can&apos;t be opened or downloaded until you{" "}
+            <Link href="/centre/profile" className="font-medium underline">complete your profile</Link>.
+          </Alert>
+        </div>
+      )}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Scheduled" value={papers.length} />
         <Stat label="Upcoming" value={upcoming.length} hint={upcoming[0] ? `Next: ${upcoming[0].subject.code}, ${fmtDateTime(upcoming[0].availableFrom)}` : undefined} />
@@ -60,13 +70,13 @@ export default function CentreDashboard() {
           {open.length > 0 && (
             <section>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Unlocked</h2>
-              <div className="grid gap-4 md:grid-cols-2">{open.map((p) => <PaperCard key={p.paperId} p={p} now={now} onOpen={reload} />)}</div>
+              <div className="grid gap-4 md:grid-cols-2">{open.map((p) => <PaperCard key={p.paperId} p={p} now={now} onOpen={reload} blocked={needsBioData} />)}</div>
             </section>
           )}
           {upcoming.length > 0 && (
             <section>
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Upcoming (time-locked)</h2>
-              <div className="grid gap-4 md:grid-cols-2">{upcoming.map((p) => <PaperCard key={p.paperId} p={p} now={now} onOpen={reload} />)}</div>
+              <div className="grid gap-4 md:grid-cols-2">{upcoming.map((p) => <PaperCard key={p.paperId} p={p} now={now} onOpen={reload} blocked={needsBioData} />)}</div>
             </section>
           )}
         </div>
@@ -75,7 +85,7 @@ export default function CentreDashboard() {
   );
 }
 
-function PaperCard({ p, now, onOpen }: { p: Assignment; now: number; onOpen: () => void }) {
+function PaperCard({ p, now, onOpen, blocked }: { p: Assignment; now: number; onOpen: () => void; blocked: boolean }) {
   const remaining = new Date(p.availableFrom).getTime() - now;
   const locked = remaining > 0;
   const after = () => setTimeout(onOpen, 1500);
@@ -103,7 +113,11 @@ function PaperCard({ p, now, onOpen }: { p: Assignment; now: number; onOpen: () 
         {p.firstDownloadAt && <p className="mt-1 text-xs text-muted">First downloaded {fmtDateTime(p.firstDownloadAt)} · {p.downloadCount} download(s)</p>}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        {locked ? (
+        {blocked ? (
+          <Link className="btn-secondary" href="/centre/profile">
+            <UserRound className="h-4 w-4" /> Complete bio-data to download
+          </Link>
+        ) : locked ? (
           <button className="btn-locked" disabled aria-disabled>
             <Lock className="h-4 w-4" /> Download locked
           </button>

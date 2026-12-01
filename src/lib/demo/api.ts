@@ -151,7 +151,7 @@ function controllerView(p: DemoPaper) {
 }
 
 const setterView = (p: DemoPaper) => ({
-  id: p.id, status: p.status, subject: p.subject, ...content(p), submittedAt: p.submittedAt, isLate: p.isLate, editable: p.status === "DRAFT",
+  id: p.id, status: p.status === "DRAFT" ? "DRAFT" : "SUBMITTED", subject: p.subject, ...content(p), submittedAt: p.submittedAt, isLate: p.isLate, editable: p.status === "DRAFT",
 });
 
 const typistView = (p: DemoPaper) => ({
@@ -296,7 +296,7 @@ export async function demoViewPaper(src: string) {
   if (m) {
     if (me.role === "SUPERINTENDENT") throw new DemoError(403, "Centres can only open papers from their exam schedule");
     const p = me.role === "SETTER" ? setterPaper(m[1], me) : me.role === "TYPIST" ? typistPaper(m[1], me) : paper(m[1]);
-    return { paper: p, banner: `CONFIDENTIAL PREVIEW — status: ${p.status}`, watermark: undefined as string | undefined };
+    return { paper: p, banner: `CONFIDENTIAL PREVIEW — status: ${me.role === "SETTER" && p.status !== "DRAFT" ? "SUBMITTED" : p.status}`, watermark: undefined as string | undefined };
   }
   m = u.pathname.match(/^\/api\/setter\/model-papers\/([^/]+)$/);
   if (m) {
@@ -329,7 +329,7 @@ export async function demoViewPaper(src: string) {
       audit(me, "PAPER_MARKED_USED", "Paper", p.id, { centre: c.code });
     }
     save();
-    return { paper: p, banner: undefined, watermark: `${c.code} · ${t.slice(0, 16).replace("T", " ")} UTC` };
+    return { paper: p, banner: undefined, watermark: `${c.code} · ${new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} (${t.slice(11, 16)} UTC)` };
   }
   throw new DemoError(404, "Not found");
 }

@@ -31,7 +31,7 @@ function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} onChange={() => setError(null)} className="space-y-4">
       {sp.get("reset") && <Alert tone="success">Password updated. Sign in with your new password.</Alert>}
       {error && <Alert>{error}</Alert>}
       <Field label="Email">

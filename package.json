@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx prisma/deploy.ts",
     "db:seed": "tsx prisma/seed.ts",
+    "mail:test": "tsx --env-file-if-exists=.env scripts/test-mail.ts",
     "setup": "tsx prisma/deploy.ts && tsx prisma/seed.ts",
     "setup:demo": "tsx prisma/deploy.ts && tsx prisma/seed.ts --demo"
   },

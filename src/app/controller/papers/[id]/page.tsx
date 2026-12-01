@@ -13,7 +13,7 @@ type Paper = PaperContent & {
   id: string; status: string; revisionCount: number; submittedAt: string | null; isLate: boolean; sentAt: string | null;
   usedAt: string | null; archivedAt: string | null; releasedAsModel: boolean; typistCanSend: boolean;
   subject: { id: string; code: string; title: string; semester: string; examType: string; examDate: string; submissionDeadline: string };
-  setter: { id: string; email: string; name: string }; typist: { id: string; email: string; name: string } | null;
+  setter: { id: string; email: string; name: string; bioDataName?: string | null }; typist: { id: string; email: string; name: string } | null;
   centres: CentreAssign[];
 };
 type Data = {
@@ -127,6 +127,7 @@ export default function ControllerPaperPage({ params }: { params: { id: string }
         <div className="space-y-4">
           <Card title="Paper setter">
             <p className="text-sm font-medium">{p.setter.name}</p>
+            {p.setter.bioDataName && p.setter.bioDataName !== p.setter.name && <p className="text-xs text-muted">Bio-data name: {p.setter.bioDataName}</p>}
             <p className="text-xs text-muted">{p.setter.email}</p>
             <p className="mt-2 text-xs text-muted">Submitted: {fmtDateTime(p.submittedAt)}</p>
             <p className="mt-2 text-xs text-muted">Hidden from Typist and Centres.</p>

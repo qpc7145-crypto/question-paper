@@ -14,6 +14,7 @@ export function DisplayNameForm({ className = "max-w-xl" }: { className?: string
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
     const displayName = name.trim();
     if (displayName.length < 2) return setMsg({ tone: "error", text: "Display name must be at least 2 characters" });
     setBusy(true);
@@ -31,7 +32,7 @@ export function DisplayNameForm({ className = "max-w-xl" }: { className?: string
 
   return (
     <Card title="Display name" className={className}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="space-y-4">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <Field label="Display name" hint="Shown in the sidebar and to other users of the system">
           <input className="input" required minLength={2} maxLength={120} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} disabled={!data} />

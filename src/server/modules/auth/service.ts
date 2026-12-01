@@ -102,11 +102,21 @@ export async function requestPasswordReset(emailInput: string) {
     await tx.passwordReset.create({ data: { userId: user.id, otpHash, expiresAt: new Date(Date.now() + 10 * 60_000) } });
     await writeAudit(tx, { actor, action: "PASSWORD_RESET_REQUESTED" });
   });
-  await sendMail(
-    user.email,
-    "Password reset code",
-    `Your one-time password reset code is ${otp}. It expires in 10 minutes. If you did not request this, contact the Examinations Office.`,
-  );
+  try {
+    await sendMail(
+      user.email,
+      "Password reset code",
+      `Your one-time password reset code is ${otp}. It expires in 10 minutes. If you did not request this, contact the Examinations Office.`,
+    );
+  } catch (e) {
+    // The caller still answers generically (no user enumeration), but the failure is logged
+    // by the mailer and recorded here so an administrator can see why no code arrived.
+    await auditStandalone({
+      actor,
+      action: "PASSWORD_RESET_FAILED",
+      details: { reason: "email_send_failed", error: String((e as Error).message ?? e).slice(0, 300) },
+    });
+  }
 }
 
 // FR-3 step 2: verify the OTP and set a new password. Every outcome is logged.

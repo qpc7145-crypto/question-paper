@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
       <div className="space-y-4">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         {step === "email" ? (
-          <form onSubmit={requestCode} className="space-y-4">
+          <form onSubmit={requestCode} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="space-y-4">
             <Field label="Email">
               <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
             </button>
           </form>
         ) : (
-          <form onSubmit={reset} className="space-y-4">
+          <form onSubmit={reset} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="space-y-4">
             <Field label="6-digit code">
               <input className="input tracking-[0.4em]" inputMode="numeric" pattern="\d{6}" maxLength={6} required value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} />
             </Field>
