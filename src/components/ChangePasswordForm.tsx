@@ -12,6 +12,7 @@ export function ChangePasswordForm({ className = "max-w-xl" }: { className?: str
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
     if (password !== confirm) return setMsg({ tone: "error", text: "Passwords do not match" });
     setBusy(true);
     try {
@@ -27,7 +28,7 @@ export function ChangePasswordForm({ className = "max-w-xl" }: { className?: str
 
   return (
     <Card title="Change password" className={className}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="space-y-4">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <Field label="Current password">
           <input className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />

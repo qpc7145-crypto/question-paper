@@ -15,10 +15,6 @@ const now = () => new Date().toISOString();
 type AccessEvent = { id: string; paperId: string; centreId: string; kind: "VIEW" | "DOWNLOAD"; at: string; ip: string };
 const ACCESS: AccessEvent[] = [];
 
-// Integration API keys (not persisted across reloads in the preview).
-type DemoApiClient = { id: string; name: string; keyPrefix: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
-const API_CLIENTS: DemoApiClient[] = [];
-
 class DemoError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -155,7 +151,7 @@ function controllerView(p: DemoPaper) {
 }
 
 const setterView = (p: DemoPaper) => ({
-  id: p.id, status: p.status, subject: p.subject, ...content(p), submittedAt: p.submittedAt, isLate: p.isLate, editable: p.status === "DRAFT",
+  id: p.id, status: p.status === "DRAFT" ? "DRAFT" : "SUBMITTED", subject: p.subject, ...content(p), submittedAt: p.submittedAt, isLate: p.isLate, editable: p.status === "DRAFT",
 });
 
 const typistView = (p: DemoPaper) => ({
@@ -300,7 +296,7 @@ export async function demoViewPaper(src: string) {
   if (m) {
     if (me.role === "SUPERINTENDENT") throw new DemoError(403, "Centres can only open papers from their exam schedule");
     const p = me.role === "SETTER" ? setterPaper(m[1], me) : me.role === "TYPIST" ? typistPaper(m[1], me) : paper(m[1]);
-    return { paper: p, banner: `CONFIDENTIAL PREVIEW — status: ${p.status}`, watermark: undefined as string | undefined };
+    return { paper: p, banner: `CONFIDENTIAL PREVIEW — status: ${me.role === "SETTER" && p.status !== "DRAFT" ? "SUBMITTED" : p.status}`, watermark: undefined as string | undefined };
   }
   m = u.pathname.match(/^\/api\/setter\/model-papers\/([^/]+)$/);
   if (m) {
@@ -333,7 +329,7 @@ export async function demoViewPaper(src: string) {
       audit(me, "PAPER_MARKED_USED", "Paper", p.id, { centre: c.code });
     }
     save();
-    return { paper: p, banner: undefined, watermark: `${c.code} · ${t.slice(0, 16).replace("T", " ")} UTC` };
+    return { paper: p, banner: undefined, watermark: `${c.code} · ${new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} (${t.slice(11, 16)} UTC)` };
   }
   throw new DemoError(404, "Not found");
 }
@@ -639,26 +635,6 @@ const routes: [string, RegExp, Who, Handler][] = [
     };
   }],
   ["GET", /^\/api\/controller\/audit\/verify$/, "CONTROLLER", () => ({ valid: true, total: AUDIT.length, brokenAtSeq: null })],
-  ["GET", /^\/api\/controller\/api-clients$/, "CONTROLLER", () => ({ clients: API_CLIENTS, modules: ["result-system", "erp"] })],
-  ["POST", /^\/api\/controller\/api-clients$/, "CONTROLLER", (_m, _q, b, me) => {
-    const scopes = (b.scopes as string[] | undefined) ?? [];
-    if (String(b.name ?? "").trim().length < 2) throw new DemoError(400, "name: String must contain at least 2 character(s)");
-    if (!scopes.length) throw new DemoError(400, "scopes: Choose at least one module");
-    const key = `qpb_demo_${Math.random().toString(36).slice(2, 14)}`;
-    const client = { id: newId("api"), name: String(b.name).trim(), keyPrefix: key.slice(0, 12), scopes, createdAt: now(), lastUsedAt: null, revokedAt: null as string | null };
-    API_CLIENTS.unshift(client);
-    audit(me, "API_CLIENT_CREATED", "ApiClient", client.id, { name: client.name, scopes });
-    return { client, key };
-  }],
-  ["DELETE", /^\/api\/controller\/api-clients\/([^/]+)$/, "CONTROLLER", (m, _q, _b, me) => {
-    const c = API_CLIENTS.find((x) => x.id === m[1]);
-    if (!c) throw new DemoError(404, "API client not found");
-    if (!c.revokedAt) {
-      c.revokedAt = now();
-      audit(me, "API_CLIENT_REVOKED", "ApiClient", c.id, { name: c.name });
-    }
-    return { ok: true };
-  }],
   ["GET", /^\/api\/controller\/settings$/, "CONTROLLER", () => ({ currentSemester, institutionName, semesters: semesters() })],
   ["PUT", /^\/api\/controller\/settings$/, "CONTROLLER", (_m, _q, b, me) => {
     const sem = String(b.currentSemester).trim();

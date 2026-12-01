@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { api, useApi } from "@/lib/client";
 import { Alert, Card, Field, PageHeader, Spinner } from "@/components/ui";
+import { CnicInput } from "@/components/CnicInput";
 
 type Profile = {
   fullName: string; cnic: string; qualification: string; institution: string; experienceYears: number;
@@ -59,10 +60,10 @@ export default function SetterBioDataPage() {
         </div>
       )}
       <Card>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={submit} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="grid gap-4 sm:grid-cols-2">
           {msg && <div className="sm:col-span-2"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
           <Field label="Full name"><input className="input" required value={f.fullName} onChange={set("fullName")} /></Field>
-          <Field label="CNIC" hint="Format: 12345-1234567-1"><input className="input" required pattern="\d{5}-\d{7}-\d" placeholder="35202-1234567-1" value={f.cnic} onChange={set("cnic")} /></Field>
+          <Field label="CNIC"><CnicInput value={f.cnic} onChange={(cnic) => setF((x) => ({ ...x, cnic }))} /></Field>
           <Field label="Highest qualification"><input className="input" required value={f.qualification} onChange={set("qualification")} /></Field>
           <Field label="Institution"><input className="input" required value={f.institution} onChange={set("institution")} /></Field>
           <Field label="Teaching experience (years)"><input className="input" type="number" min={0} max={60} required value={f.experienceYears} onChange={set("experienceYears")} /></Field>

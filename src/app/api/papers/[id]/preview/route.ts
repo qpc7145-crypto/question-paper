@@ -1,7 +1,7 @@
 import { fail, route } from "@/server/core/http";
 import { requireUser } from "@/server/auth/guard";
 import { getPaper } from "@/server/modules/papers/service";
-import { paperState } from "@/server/modules/papers/serializers";
+import { paperState, setterStatus } from "@/server/modules/papers/serializers";
 import { paperFileResponse } from "@/server/modules/papers/files";
 import { htmlResponse, renderPaperDocument } from "@/lib/render-paper";
 import { getInstitutionName } from "@/server/modules/settings/service";
@@ -25,7 +25,7 @@ export const GET = route(async (_req: Request, { params }: Ctx) => {
   }
   const html = renderPaperDocument(s, {
     institution: await getInstitutionName(),
-    banner: `CONFIDENTIAL PREVIEW — status: ${p.status}`,
+    banner: `CONFIDENTIAL PREVIEW — status: ${actor.role === "SETTER" ? setterStatus(p.status) : p.status}`,
   });
   return htmlResponse(html, `${s.subject.code}-preview.html`, false);
 });

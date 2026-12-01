@@ -31,10 +31,8 @@ export function paperScope(actor: Actor, purpose: PaperPurpose): Prisma.PaperWhe
     case "SETTER":
       // FR-4: nothing before bio-data is on file.
       if (!actor.profileComplete) throw new HttpError(403, "Complete your bio-data before accessing paper assignments");
-      // Own papers only. Archived papers stay in the list (shown as Used) but cannot be opened.
-      return purpose === "list"
-        ? assignedTo(actor.id, "SETTER")
-        : { AND: [assignedTo(actor.id, "SETTER"), { status: { not: "ARCHIVED" } }] };
+      // Own papers only. Archived papers disappear for the setter, as for the typist and centres.
+      return { AND: [assignedTo(actor.id, "SETTER"), { status: { not: "ARCHIVED" } }] };
     case "TYPIST":
       // Assigned papers only. The list shows upcoming drafts (metadata only) so the typist
       // can plan; the content is reachable only once the setter has submitted it.

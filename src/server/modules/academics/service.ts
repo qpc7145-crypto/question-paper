@@ -95,7 +95,33 @@ export function updateSubject(actor: Actor, id: string, input: z.output<typeof s
     if (deadline >= examDate) throw new HttpError(400, "Submission deadline must be before the exam date");
 
     const currentSetterId = exam.paper?.assignments[0]?.userId ?? null;
-    const { setterId, ...rest } = input;
+    const { setterId, confirmScheduleChange, ...fields } = input;
+
+    // Only fields that actually change are written and logged, with their old and new values.
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    const rest: Partial<Pick<typeof exam, "title" | "examType" | "examDate" | "submissionDeadline">> = {};
+    for (const k of ["title", "examType", "examDate", "submissionDeadline"] as const) {
+      const next = fields[k];
+      if (next === undefined) continue;
+      const prev = exam[k];
+      const same = prev instanceof Date && next instanceof Date ? prev.getTime() === next.getTime() : prev === next;
+      if (same) continue;
+      (rest as Record<string, unknown>)[k] = next;
+      changes[k] = { from: prev, to: next };
+    }
+
+    // Once a paper is submitted, its schedule is relied on (typist, centres' unlock times):
+    // changing it needs explicit confirmation, and is refused once the exam has been held.
+    const scheduleChanged = ["examType", "examDate", "submissionDeadline"].some((k) => k in changes);
+    const status = exam.paper && currentSetterId ? exam.paper.status : null;
+    if (scheduleChanged && status && status !== "DRAFT") {
+      if (status === "USED" || status === "ARCHIVED") {
+        throw new HttpError(409, "The paper has already been used in the exam, so its exam type and dates can no longer be changed");
+      }
+      if (!confirmScheduleChange) {
+        throw new HttpError(409, "The paper for this subject has already been submitted. Confirm the change to the exam type or dates to continue.");
+      }
+    }
     const setterChanged = setterId !== undefined && setterId !== currentSetterId;
     if (setterChanged) {
       if (exam.paper && currentSetterId && exam.paper.status !== "DRAFT") {
@@ -107,16 +133,46 @@ export function updateSubject(actor: Actor, id: string, input: z.output<typeof s
     const updated = await tx.exam.update({ where: { id }, data: rest, include: examInclude });
     if (setterChanged) await assignSetter(tx, actor, id, setterId);
     // Keep each centre's unlock time in sync when the exam is rescheduled.
-    if (input.examDate && exam.paper) {
+    if (rest.examDate && exam.paper) {
       await tx.paperCentre.updateMany({
         where: { paperId: exam.paper.id, availableFrom: exam.examDate, downloadCount: 0 },
-        data: { availableFrom: input.examDate },
+        data: { availableFrom: rest.examDate },
       });
     }
-    await writeAudit(tx, { actor, action: "SUBJECT_UPDATED", entity: "Subject", entityId: id, details: { ...rest } });
+    if (Object.keys(changes).length) {
+      await writeAudit(tx, {
+        actor,
+        action: "SUBJECT_UPDATED",
+        entity: "Subject",
+        entityId: id,
+        details: { changes, ...(scheduleChanged && status && status !== "DRAFT" && { paperStatus: status, confirmed: true }) },
+      });
+    }
     if (setterChanged) {
       await writeAudit(tx, { actor, action: "SETTER_ASSIGNED", entity: "Subject", entityId: id, details: { from: currentSetterId, to: setterId } });
     }
     return { ...subjectView(updated), setterId: setterChanged ? setterId : currentSetterId };
+  });
+}
+
+// Deletes a subject that never got a paper (no setter was ever assigned). Once a paper exists,
+// its versions and history must be kept, so the subject stays.
+export function deleteSubject(actor: Actor, id: string) {
+  return withTx(async (tx) => {
+    const exam = await tx.exam.findUnique({
+      where: { id },
+      include: { ...examInclude, paper: { select: { id: true } }, _count: { select: { resources: true } } },
+    });
+    if (!exam) throw new HttpError(404, "Subject not found");
+    if (exam.paper) throw new HttpError(409, "This subject already has a paper (a setter was assigned), so it can't be deleted");
+    if (exam._count.resources > 0) throw new HttpError(409, "Remove the syllabus files attached to this subject before deleting it");
+    await tx.exam.delete({ where: { id } });
+    await writeAudit(tx, {
+      actor,
+      action: "SUBJECT_DELETED",
+      entity: "Subject",
+      entityId: id,
+      details: { code: exam.course.code, title: exam.title, semester: subjectView(exam).semester, examType: exam.examType },
+    });
   });
 }

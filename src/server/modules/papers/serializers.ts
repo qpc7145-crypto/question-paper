@@ -105,7 +105,7 @@ export function controllerPaperView(p: PaperFull) {
     ...contentView(p),
     file: file ? { name: file.originalName, sizeBytes: file.sizeBytes, uploadedAt: file.createdAt } : null,
     setter: setter
-      ? { id: setter.user.id, email: setter.user.email, name: setter.user.setterProfile?.fullName ?? setter.user.displayName }
+      ? { id: setter.user.id, email: setter.user.email, name: setter.user.displayName, bioDataName: setter.user.setterProfile?.fullName ?? null }
       : null,
     typist: typist ? { id: typist.user.id, email: typist.user.email, name: typist.user.displayName } : null,
     typistCanSend: typist?.canSend ?? false,
@@ -130,11 +130,15 @@ export function controllerPaperView(p: PaperFull) {
   };
 }
 
+// What the setter may know of the workflow: their draft, then "submitted". Whether the paper
+// was revised, sent, used or archived is distribution information and never reaches them.
+export const setterStatus = (status: string) => (status === "DRAFT" ? "DRAFT" : "SUBMITTED");
+
 // Setter: no centres, no typist, no delegation, no usage data.
 export function setterPaperView(p: PaperFull) {
   return {
     id: p.id,
-    status: p.status === "ARCHIVED" ? "USED" : p.status, // archive layer is invisible to setters
+    status: setterStatus(p.status),
     subject: subjectView(p.exam),
     ...contentView(p),
     submittedAt: p.submittedAt,

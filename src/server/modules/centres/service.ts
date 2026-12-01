@@ -1,22 +1,23 @@
 import { z } from "zod";
+import { text } from "@/server/core/validation";
 import { prisma, withTx, type Tx } from "@/server/core/db";
 import { HttpError } from "@/server/core/http";
 import { writeAudit } from "@/server/modules/audit/service";
 import type { Actor } from "@/server/policy";
 
 export const centreSchema = z.object({
-  code: z.string().min(2).max(20).transform((s) => s.trim().toUpperCase()),
-  name: z.string().min(2).max(200),
-  address: z.string().max(500).default(""),
-  city: z.string().max(100).default(""),
+  code: text(2, 20).transform((s) => s.trim().toUpperCase()),
+  name: text(2, 200),
+  address: z.string().trim().max(500).default(""),
+  city: z.string().trim().max(100).default(""),
   capacity: z.number().int().min(0).max(100000).default(0),
   superintendentId: z.string().nullable().optional(),
 });
 
 export const centrePatchSchema = z.object({
-  name: z.string().min(2).max(200).optional(),
-  address: z.string().max(500).optional(),
-  city: z.string().max(100).optional(),
+  name: text(2, 200).optional(),
+  address: z.string().trim().max(500).optional(),
+  city: z.string().trim().max(100).optional(),
   capacity: z.number().int().min(0).max(100000).optional(),
   superintendentId: z.string().nullable().optional(),
 });

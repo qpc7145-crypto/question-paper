@@ -5,6 +5,7 @@ import { api, fmtDateTime, useApi } from "@/lib/client";
 import { ROLE_LABEL, type Role } from "@/lib/constants";
 import { Alert, Card, Empty, Field, PageHeader, Pill, Spinner, Table } from "@/components/ui";
 import { confirmAction } from "@/components/ConfirmDialog";
+import { CnicInput } from "@/components/CnicInput";
 
 type User = {
   id: string; email: string; role: Role; displayName: string; isActive: boolean; locked: boolean; lastLoginAt: string | null;
@@ -87,7 +88,7 @@ export default function UsersPage() {
       {error && <Alert>{error}</Alert>}
       {show && (
         <Card title="Create account" className="mb-6">
-          <form onSubmit={create} className="grid gap-4 sm:grid-cols-4">
+          <form onSubmit={create} onChange={() => setMsg((m) => (m?.tone === "error" ? null : m))} className="grid gap-4 sm:grid-cols-4">
             <Field label="Role">
               <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                 <option value="SETTER">Paper Setter</option>
@@ -122,7 +123,10 @@ export default function UsersPage() {
                 {data!.users.map((u) => (
                   <tr key={u.id} className={u.isActive ? "" : "bg-slate-50 text-muted"}>
                     <td className="td">
-                      <button className="text-left font-medium text-[#1D4ED8] hover:underline" onClick={() => view(u)}>{u.setterProfile?.fullName ?? u.displayName}</button>
+                      <button className="text-left font-medium text-[#1D4ED8] hover:underline" onClick={() => view(u)}>{u.displayName}</button>
+                      {u.setterProfile && u.setterProfile.fullName !== u.displayName && (
+                        <p className="text-xs text-muted">Bio-data name: {u.setterProfile.fullName}</p>
+                      )}
                       <p className="text-xs text-muted">{u.email}</p>
                       {u.centre && <p className="text-xs text-muted">Centre {u.centre.code}</p>}
                     </td>
@@ -171,7 +175,7 @@ export default function UsersPage() {
 
 const SUP_FIELDS: [key: string, label: string, hint?: string][] = [
   ["fullName", "Full name"],
-  ["cnic", "CNIC", "12345-1234567-1"],
+  ["cnic", "CNIC"],
   ["designation", "Designation"],
   ["organization", "Organization"],
   ["phone", "Phone"],
@@ -197,18 +201,15 @@ function SuperintendentBioForm({ userId, initial, onSaved, onCancel }: { userId:
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={() => setErr(null)} className="space-y-3">
       {err && <Alert>{err}</Alert>}
       {SUP_FIELDS.map(([k, label, hint]) => (
         <Field key={k} label={label} hint={hint}>
-          <input
-            className="input"
-            required
-            value={f[k]}
-            placeholder={hint}
-            pattern={k === "cnic" ? "[0-9]{5}-[0-9]{7}-[0-9]" : undefined}
-            onChange={(e) => setF({ ...f, [k]: e.target.value })}
-          />
+          {k === "cnic" ? (
+            <CnicInput value={f[k]} onChange={(cnic) => setF((x) => ({ ...x, cnic }))} />
+          ) : (
+            <input className="input" required value={f[k]} placeholder={hint} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+          )}
         </Field>
       ))}
       <div className="flex gap-2">

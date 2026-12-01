@@ -25,8 +25,8 @@ function PapersList() {
     <>
       <PageHeader
         title="Papers"
-        description="All papers across the lifecycle. Archived papers are visible only here."
-        actions={<Link className="btn-primary" href="/controller/subjects">New subject</Link>}
+        description="All papers across the lifecycle. Archived papers are visible only here. A paper is created when a setter is assigned to a subject."
+        actions={<Link className="btn-primary" href="/controller/subjects">Assign setters to subjects</Link>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SemesterFilter semesters={data?.semesters ?? []} value={semester} onChange={setSemester} current={data?.currentSemester} />

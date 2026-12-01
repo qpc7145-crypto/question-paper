@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { text } from "@/server/core/validation";
 import { EXAM_TYPES } from "@/lib/constants";
 import { isValidSemester, SEMESTER_HINT, semesterYear } from "@/lib/semesters";
 
 export const subjectSchema = z
   .object({
-    code: z.string().min(2).max(30).transform((s) => s.trim().toUpperCase()),
-    title: z.string().min(2).max(200),
+    code: text(2, 30).transform((s) => s.trim().toUpperCase()),
+    title: text(2, 200),
     semester: z
       .string()
       .transform((s) => s.trim().replace(/\s+/g, " "))
@@ -27,9 +28,11 @@ export const subjectSchema = z
   });
 
 export const subjectPatchSchema = z.object({
-  title: z.string().min(2).max(200).optional(),
+  title: text(2, 200).optional(),
   examType: z.enum(EXAM_TYPES).optional(),
   examDate: z.coerce.date().optional(),
   submissionDeadline: z.coerce.date().optional(),
   setterId: z.string().nullable().optional(),
+  // Required to change the exam type or dates once the paper has been submitted.
+  confirmScheduleChange: z.boolean().optional(),
 });
