@@ -78,5 +78,26 @@ export const AUDIT_ACTIONS = [
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const SESSION_COOKIE = "qpb_session";
+// Each role has its own session cookie, so one browser can be signed in as a Controller in one tab
+// and a Paper Setter in another. A request acts as one role: the area in its path (/controller,
+// /api/setter, ...), else the role the tab sends in ROLE_HEADER (kept per tab in sessionStorage).
+// One user per role at a time: signing in as a second Controller replaces the first.
+export const SESSION_COOKIE = "qpb_session"; // the old shared cookie; only ever cleared now
+export const sessionCookie = (role: Role) => `qpb_session_${role.toLowerCase()}`;
+export const ROLE_HEADER = "x-qpb-role"; // sent by the browser tab
+export const ACTING_ROLE_HEADER = "x-qpb-acting-role"; // set by middleware for server code; never taken from the client
+export const TAB_ROLE_PARAM = "as"; // ?as=setter on pages outside a role area (/account, /demo/view), so a refresh keeps the role
+
+const AREA_ROLE = new Map<string, Role>([["controller", "CONTROLLER"], ["setter", "SETTER"], ["typist", "TYPIST"], ["centre", "SUPERINTENDENT"]]);
+
+// The role a page or API path belongs to: /controller/... and /api/controller/... are the Controller's.
+export function roleForPath(path: string): Role | null {
+  const m = /^\/(?:api\/)?([a-z]+)(?:[/?#]|$)/.exec(path);
+  return (m && AREA_ROLE.get(m[1])) || null;
+}
+
+export function parseRole(v: string | null | undefined): Role | null {
+  const up = v?.toUpperCase();
+  return up && (ROLES as readonly string[]).includes(up) ? (up as Role) : null;
+}
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // one working day

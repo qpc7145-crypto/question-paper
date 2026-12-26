@@ -2,8 +2,9 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/server/core/db";
 import { HttpError } from "@/server/core/http";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, type Role } from "@/lib/constants";
-import { signSession, verifySession } from "@/server/auth/session";
+import { SESSION_COOKIE, sessionCookie, type Role } from "@/lib/constants";
+import { SESSION_COOKIE_OPTIONS, signSession, verifySession } from "@/server/auth/session";
+import { actingRole } from "@/server/auth/acting";
 
 export type SessionUser = {
   id: string;
@@ -16,11 +17,14 @@ export type SessionUser = {
 
 // Every API call re-validates against the database: deactivated users and
 // revoked sessions (sessionVersion bump) are rejected immediately.
+// Only the session of the role this request acts as (chosen by middleware) is considered.
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const token = cookies().get(SESSION_COOKIE)?.value;
+  const role = actingRole();
+  if (!role) return null;
+  const token = cookies().get(sessionCookie(role))?.value;
   if (!token) return null;
   const claims = await verifySession(token);
-  if (!claims) return null;
+  if (!claims || claims.role !== role) return null;
   const user = await prisma.user.findUnique({
     where: { id: claims.sub },
     include: {
@@ -86,17 +90,16 @@ export async function issueSession(user: { id: string; role: string; displayName
     sv: user.sessionVersion,
     pc: profileComplete,
   });
-  cookies().set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  });
+  // Sets only this role's cookie: a session of another role (another tab) is left alone.
+  cookies().set(sessionCookie(user.role as Role), token, SESSION_COOKIE_OPTIONS);
+  cookies().delete(SESSION_COOKIE); // the old shared cookie, if this browser still has one
 }
 
+// Signs out the role this request acts as; other roles signed in elsewhere in the browser stay.
 export function clearSession() {
-  cookies().set(SESSION_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+  const role = actingRole();
+  if (role) cookies().set(sessionCookie(role), "", { ...SESSION_COOKIE_OPTIONS, maxAge: 0 });
+  cookies().delete(SESSION_COOKIE);
 }
 
 export const hashPassword = (pw: string) => bcrypt.hash(pw, 12);

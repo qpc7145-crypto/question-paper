@@ -7,6 +7,7 @@ import {
   Menu, Settings, ShieldCheck, UserCircle, Users, X,
 } from "lucide-react";
 import { ROLE_LABEL, type Role } from "@/lib/constants";
+import { signOutTab } from "@/lib/client";
 
 type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
 
@@ -39,10 +40,11 @@ export function AppShell({ role, name, children, locked = false }: { role: Role;
   const [open, setOpen] = useState(false);
   const home = NAV[role][0].href;
   // Controllers change their password on /controller/settings; other roles get a personal Settings page.
-  const items = role === "CONTROLLER" ? NAV[role] : [...NAV[role], { href: "/account/settings", label: "Settings", icon: Settings }];
+  // ?as= keeps the role on pages outside the role's area, so a refresh in this tab stays on this user.
+  const items = role === "CONTROLLER" ? NAV[role] : [...NAV[role], { href: `/account/settings?as=${role.toLowerCase()}`, label: "Settings", icon: Settings }];
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await signOutTab(); // other tabs signed in as other roles stay signed in
     router.replace("/login");
     router.refresh();
   }
@@ -50,7 +52,8 @@ export function AppShell({ role, name, children, locked = false }: { role: Role;
   const nav = (
     <nav className="flex-1 space-y-0.5 px-3 py-4" aria-label="Main">
       {items.map((it) => {
-        const active = it.href === home ? pathname === home : pathname.startsWith(it.href);
+        const path = it.href.split("?")[0];
+        const active = path === home ? pathname === home : pathname.startsWith(path);
         const disabled = locked && it.href !== "/setter/biodata";
         const Icon = it.icon;
         return disabled ? (

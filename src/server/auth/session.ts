@@ -18,6 +18,14 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: SESSION_TTL_SECONDS,
+};
+
 export async function signSession(claims: SessionClaims) {
   return new SignJWT({ role: claims.role, name: claims.name, sv: claims.sv, pc: claims.pc })
     .setProtectedHeader({ alg: "HS256" })
