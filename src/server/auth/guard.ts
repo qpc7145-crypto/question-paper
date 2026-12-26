@@ -101,9 +101,3 @@ export function clearSession() {
 
 export const hashPassword = (pw: string) => bcrypt.hash(pw, 12);
 export const checkPassword = (pw: string, hash: string) => bcrypt.compare(pw, hash);
-
-export const PASSWORD_RULE = {
-  min: 10,
-  message: "Password must be at least 10 characters and include upper-case, lower-case and a number",
-  test: (pw: string) => pw.length >= 10 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /\d/.test(pw),
-};

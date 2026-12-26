@@ -33,7 +33,7 @@ export function ChangePasswordForm({ className = "max-w-xl" }: { className?: str
         <Field label="Current password">
           <input className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
-        <Field label="New password" hint="At least 10 characters with upper-case, lower-case and a number">
+        <Field label="New password">
           <input className="input" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <Field label="Confirm new password">

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma, withTx } from "@/server/core/db";
 import { HttpError } from "@/server/core/http";
 import { auditStandalone, writeAudit } from "@/server/modules/audit/service";
-import { checkPassword, hashPassword, isProfileComplete, PASSWORD_RULE, type SessionUser } from "@/server/auth/guard";
+import { checkPassword, hashPassword, isProfileComplete, type SessionUser } from "@/server/auth/guard";
 import { sendMail } from "@/server/infra/mailer";
 
 const MAX_FAILS = 5;
@@ -121,7 +121,6 @@ export async function requestPasswordReset(emailInput: string) {
 
 // FR-3 step 2: verify the OTP and set a new password. Every outcome is logged.
 export async function resetPassword(emailInput: string, otp: string, password: string) {
-  if (!PASSWORD_RULE.test(password)) throw new HttpError(400, PASSWORD_RULE.message);
   const invalid = new HttpError(400, "Invalid or expired code");
   const user = await prisma.user.findUnique({ where: { email: emailInput.toLowerCase() } });
   const reset = user
@@ -155,7 +154,6 @@ export async function resetPassword(emailInput: string, otp: string, password: s
 
 // Returns the updated user so the caller can re-issue this session (others are revoked).
 export async function changePassword(u: SessionUser, current: string, password: string) {
-  if (!PASSWORD_RULE.test(password)) throw new HttpError(400, PASSWORD_RULE.message);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
   if (!(await checkPassword(current, user.passwordHash))) throw new HttpError(400, "Current password is incorrect");
   const passwordHash = await hashPassword(password);
