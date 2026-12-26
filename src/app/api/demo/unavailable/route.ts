@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { DEMO } from "@/lib/demo/flag";
+import { ACTING_ROLE_HEADER, TAB_ROLE_PARAM, parseRole } from "@/lib/constants";
 
 // In the design preview there is no backend for file downloads, previews and exports.
 // Paper previews, centre downloads and model papers are sent to /demo/view, which renders
@@ -11,6 +12,9 @@ export async function GET(req: Request) {
   if (/^\/api\/(papers\/[^/]+\/preview|centre\/papers\/[^/]+\/download|setter\/model-papers\/[^/?]+)/.test(from)) {
     const url = new URL("/demo/view", req.url);
     url.searchParams.set("src", from);
+    // Keep the role in the URL: the new tab has no sessionStorage of its own, and a refresh must stay on this user.
+    const role = parseRole(req.headers.get(ACTING_ROLE_HEADER));
+    if (role) url.searchParams.set(TAB_ROLE_PARAM, role.toLowerCase());
     return NextResponse.redirect(url);
   }
   const what = from.includes("/export") ? "Report export (PDF / Excel)" : "File download";

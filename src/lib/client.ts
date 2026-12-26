@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ROLE_HEADER, TAB_ROLE_PARAM, parseRole, roleForPath, type Role } from "@/lib/constants";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -7,10 +8,42 @@ export class ApiError extends Error {
   }
 }
 
+// ---------------------------------------------------------------- per-tab role
+// Each role has its own session cookie, so different tabs can be signed in as different roles.
+// The tab remembers its role in sessionStorage (per tab, survives refresh, never shared with other
+// tabs and fires no "storage" events in them) and sends it with every API call.
+const TAB_ROLE_KEY = "qpb-tab-role";
+
+export function tabRole(): Role | null {
+  if (typeof window === "undefined") return null;
+  const fromUrl = roleForPath(window.location.pathname) ?? parseRole(new URLSearchParams(window.location.search).get(TAB_ROLE_PARAM));
+  try {
+    if (fromUrl) window.sessionStorage.setItem(TAB_ROLE_KEY, fromUrl);
+    return fromUrl ?? parseRole(window.sessionStorage.getItem(TAB_ROLE_KEY));
+  } catch {
+    return fromUrl; // storage blocked
+  }
+}
+
+export function roleHeaders(): Record<string, string> {
+  const r = tabRole();
+  return r ? { [ROLE_HEADER]: r } : {};
+}
+
+// Signs out this tab's role only; tabs signed in as other roles stay signed in.
+export async function signOutTab() {
+  await fetch("/api/auth/logout", { method: "POST", headers: roleHeaders() }).catch(() => undefined);
+  try {
+    window.sessionStorage.removeItem(TAB_ROLE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 async function handle401(status: number) {
   if (status === 401 && typeof window !== "undefined") {
     // Session revoked server-side: clear the cookie so middleware doesn't bounce us back.
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    await signOutTab();
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
 }
@@ -23,7 +56,7 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
   const { json, ...rest } = init ?? {};
   const res = await fetch(url, {
     ...rest,
-    headers: { ...(json !== undefined && { "Content-Type": "application/json" }), ...rest.headers },
+    headers: { ...roleHeaders(), ...(json !== undefined && { "Content-Type": "application/json" }), ...rest.headers },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
     cache: "no-store",
   });

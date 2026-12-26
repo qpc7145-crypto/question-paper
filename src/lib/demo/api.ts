@@ -4,6 +4,7 @@
 // followed across roles; "Reset sample data" on the sign-in page starts over.
 import { AUDIT_ACTIONS, type Role } from "@/lib/constants";
 import { SEMESTER_RE, compareSemesters, unlockTimeError } from "@/lib/semesters";
+import { roleHeaders } from "@/lib/client";
 import { CURRENT_SEMESTER, CENTRES, INSTITUTION, PAPERS, RESOURCES, UNASSIGNED_SUBJECTS, USERS, AUDIT, centreById, userById, type DemoPaper } from "./data";
 
 let currentSemester = CURRENT_SEMESTER;
@@ -73,7 +74,8 @@ export function resetDemoData() {
 type Me = { id: string; role: Role; name: string };
 let mePromise: Promise<Me> | null = null;
 function whoAmI(): Promise<Me> {
-  mePromise ??= fetch("/api/demo/me", { cache: "no-store" }).then(async (r) => {
+  // Asks as this tab's role: other tabs may be signed in as other roles.
+  mePromise ??= fetch("/api/demo/me", { cache: "no-store", headers: roleHeaders() }).then(async (r) => {
     if (!r.ok) {
       mePromise = null;
       throw new DemoError(401, "Not signed in");
@@ -360,7 +362,7 @@ const routes: [string, RegExp, Who, Handler][] = [
     const displayName = String(b.displayName ?? "").trim();
     if (displayName.length < 2) throw new DemoError(400, "Display name must be at least 2 characters");
     if (displayName.length > 120) throw new DemoError(400, "Display name must be at most 120 characters");
-    const r = await fetch("/api/demo/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName }) });
+    const r = await fetch("/api/demo/rename", { method: "POST", headers: { ...roleHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ displayName }) });
     if (!r.ok) throw new DemoError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Could not update name");
     mePromise = null; // pick up the re-issued session
     const u = userById(me.id);

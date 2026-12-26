@@ -1,13 +1,15 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, type Role } from "@/lib/constants";
+import { sessionCookie, type Role } from "@/lib/constants";
 import { verifySession } from "@/server/auth/session";
+import { actingRole } from "@/server/auth/acting";
 
-// For server layouts: read the (already middleware-checked) session claims.
+// For server layouts: read the (already middleware-checked) session claims of the role this page
+// belongs to: the given area role, else the role middleware resolved (e.g. /account?as=setter).
 export async function pageSession(role?: Role) {
-  const token = cookies().get(SESSION_COOKIE)?.value;
+  const r = role ?? actingRole();
+  const token = r ? cookies().get(sessionCookie(r))?.value : undefined;
   const s = token ? await verifySession(token) : null;
-  if (!s) redirect("/login");
-  if (role && s.role !== role) redirect("/");
+  if (!s || s.role !== r) redirect("/login");
   return s;
 }
