@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
             <Field label="6-digit code">
               <input className="input tracking-[0.4em]" inputMode="numeric" pattern="\d{6}" maxLength={6} required value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="New password" hint="At least 10 characters with upper-case, lower-case and a number">
+            <Field label="New password">
               <input className="input" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Field label="Confirm new password">

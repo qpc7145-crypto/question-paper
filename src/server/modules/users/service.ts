@@ -4,7 +4,7 @@ import type { Role } from "@prisma/client";
 import { prisma, withTx } from "@/server/core/db";
 import { HttpError } from "@/server/core/http";
 import { writeAudit } from "@/server/modules/audit/service";
-import { hashPassword, PASSWORD_RULE } from "@/server/auth/guard";
+import { hashPassword } from "@/server/auth/guard";
 import type { Actor } from "@/server/policy";
 import { ROLES } from "@/lib/constants";
 import { decryptField, sealCnic } from "@/server/infra/crypto";
@@ -54,14 +54,12 @@ export async function getUser(id: string) {
 }
 
 function tempPassword() {
-  // Guaranteed to satisfy PASSWORD_RULE.
   return `Qp-${crypto.randomBytes(6).toString("base64url")}${crypto.randomInt(10, 99)}aZ`;
 }
 
 export async function createUser(actor: Actor, input: z.output<typeof createUserSchema>) {
   const email = input.email.toLowerCase();
   const password = input.password || tempPassword();
-  if (!PASSWORD_RULE.test(password)) throw new HttpError(400, PASSWORD_RULE.message);
   const passwordHash = await hashPassword(password); // slow: keep it outside the transaction
   const user = await withTx(async (tx) => {
     if (await tx.user.findUnique({ where: { email } })) throw new HttpError(409, "An account with this email already exists");
